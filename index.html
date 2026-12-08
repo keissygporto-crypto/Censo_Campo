@@ -2,6 +2,7 @@
 <style>:root{color-scheme:light dark}body{font:16px system-ui;margin:0 auto;max-width:520px;padding:12px}label{display:block;margin-top:8px}input,select,button{font:inherit;width:100%;box-sizing:border-box;padding:10px}.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}button{margin-top:10px}li{margin:6px 0}li button{width:auto;margin:0 4px;padding:4px 8px}</style></head><body>
 <h2>Censo Arbóreo</h2>
 <div class="g"><label>Nº do projeto<input id="proj"></label><label>Município<input id="mun"></label></div>
+<label>Descrição do projeto<input id="desc"></label>
 <label>Etiqueta<input id="etq"></label>
 <label>Nome comum<input id="nome" list="nomes" autocomplete="off"></label><datalist id="nomes"></datalist>
 <label>Espécie<select id="esp"></select></label>
@@ -9,6 +10,7 @@
 <div class="g"><label>CAP 1 (cm)<input id="c1" inputmode="decimal"></label><label>CAP 2<input id="c2" inputmode="decimal"></label><label>CAP 3<input id="c3" inputmode="decimal"></label><label>CAP 4<input id="c4" inputmode="decimal"></label></div>
 <button id="gps">Capturar GPS</button><div id="prec"></div>
 <label>Zona<input id="zona" placeholder="22K"></label><div class="g"><label>X UTM<input id="x" inputmode="decimal"></label><label>Y UTM<input id="y" inputmode="decimal"></label></div>
+<label>Observações<input id="obs"></label>
 <button id="salvar">Salvar árvore</button><button id="exp">Exportar para Excel (CSV)</button>
 <p id="tot"></p><ul id="lista"></ul>
 <script>
@@ -23,14 +25,14 @@ function busca(){const q=norm($('nome').value);found=q?SP.filter(s=>names(s).som
 $('esp').replaceChildren();if(found.length!==1)$('esp').add(new Option(found.length?'Escolha a espécie ('+found.length+')':'Não identificada',''));
 found.forEach((s,i)=>$('esp').add(new Option(s[1]+' — '+s[0],i)))}
 $('nome').oninput=busca;busca();
-['proj','mun'].forEach(i=>{$(i).value=localStorage.getItem(i)||'';$(i).oninput=()=>localStorage.setItem(i,$(i).value)});
+['proj','mun','desc'].forEach(i=>{$(i).value=localStorage.getItem(i)||'';$(i).oninput=()=>localStorage.setItem(i,$(i).value)});
 function utm(lat,lon){const a=6378137,f=1/298.257222101,e=f*(2-f),ep=e/(1-e),k=.9996,r=Math.PI/180,z=Math.floor((lon+180)/6)+1,p=lat*r,
 N=a/Math.sqrt(1-e*Math.sin(p)**2),T=Math.tan(p)**2,C=ep*Math.cos(p)**2,A=Math.cos(p)*(lon-(z*6-183))*r,
 M=a*((1-e/4-3*e*e/64-5*e**3/256)*p-(3*e/8+3*e*e/32+45*e**3/1024)*Math.sin(2*p)+(15*e*e/256+45*e**3/1024)*Math.sin(4*p)-(35*e**3/3072)*Math.sin(6*p));
 return{z:z+'CDEFGHJKLMNPQRSTUVWX'[Math.floor((lat+80)/8)],x:k*N*(A+(1-T+C)*A**3/6+(5-18*T+T*T+72*C-58*ep)*A**5/120)+500000,
 y:k*(M+N*Math.tan(p)*(A*A/2+(5-T+9*C+4*C*C)*A**4/24+(61-58*T+T*T+600*C-330*ep)*A**6/720))+(lat<0?1e7:0)}}
 $('gps').onclick=()=>{$('prec').textContent='Buscando sinal…';navigator.geolocation.getCurrentPosition(g=>{const u=utm(g.coords.latitude,g.coords.longitude);$('zona').value=u.z;$('x').value=Math.round(u.x);$('y').value=Math.round(u.y);$('prec').textContent='Precisão: ±'+Math.round(g.coords.accuracy)+' m'},e=>$('prec').textContent='Falha no GPS: '+e.message,{enableHighAccuracy:true,timeout:60000,maximumAge:0})};
-const F=['proj','mun','etq','nome','h','c1','c2','c3','c4','zona','x','y'];
+const F=['proj','mun','desc','etq','nome','h','c1','c2','c3','c4','zona','x','y','obs'];
 const num=v=>parseFloat(String(v).replace(',','.'));
 function grava(n){try{localStorage.setItem(K,JSON.stringify(n));D=n;return true}catch(e){alert('Não foi possível salvar: '+e.message)}}
 $('salvar').onclick=()=>{const o={};F.forEach(i=>o[i]=$(i).value.trim());
@@ -40,15 +42,15 @@ if(['h','c1','c2','c3','c4'].some(i=>o[i]&&!(num(o[i])>0)))return alert('Confira
 if(D.some((d,i)=>i!==edit&&d.proj===o.proj&&d.etq===o.etq))return alert('Etiqueta repetida neste projeto.');
 o.sp=$('esp').value===''?null:found[$('esp').value];const n=[...D];edit===null?n.push(o):n[edit]=o;
 if(grava(n)){edit=null;limpa();mostra()}};
-function limpa(){F.slice(2).forEach(i=>$(i).value='');$('prec').textContent='';busca()}
+function limpa(){F.slice(3).forEach(i=>$(i).value='');$('prec').textContent='';busca()}
 function mostra(){$('tot').textContent='Árvores registradas: '+D.length;$('lista').replaceChildren(...D.map((d,i)=>{const li=document.createElement('li');li.append(d.proj+' · '+d.etq+' · '+d.nome);
 const b=(t,fn)=>{const e=document.createElement('button');e.textContent=t;e.onclick=fn;li.append(e)};
-b('Editar',()=>{edit=i;F.forEach(k=>$(k).value=d[k]);busca();if(d.sp)$('esp').value=found.findIndex(s=>s.join()===d.sp.join());scrollTo(0,0)});
+b('Editar',()=>{edit=i;F.forEach(k=>$(k).value=d[k]??'');busca();if(d.sp)$('esp').value=found.findIndex(s=>s.join()===d.sp.join());scrollTo(0,0)});
 b('Excluir',()=>{if(confirm('Excluir '+d.etq+'?')){const n=D.filter((_,j)=>j!==i);if(grava(n)){edit=null;limpa();mostra()}}});return li}).reverse())}
 $('exp').onclick=()=>{const dec=v=>String(v).replace('.',',');
-const rows=[['Nº','Código Projeto','Cidade','Etiqueta','Zona','X_UTM','Y_UTM','FAMÍLIA','NOME CIENTÍFICO','NOME COMUM','Origem','Status','Quantidade','H','CAP 1','CAP 2','CAP 3','CAP 4','CAP TOTAL','DAP']];
+const rows=[['Nº','Código Projeto','Cidade','Etiqueta','Zona','X_UTM','Y_UTM','FAMÍLIA','NOME CIENTÍFICO','NOME COMUM','Origem','Status','Quantidade','H','CAP 1','CAP 2','CAP 3','CAP 4','CAP TOTAL','DAP','Descrição do projeto','Observações']];
 D.forEach((d,i)=>{const c=[d.c1,d.c2,d.c3,d.c4].map(num).filter(v=>v>0),m=c.length?c.reduce((a,b)=>a+b)/c.length:null,s=d.sp||[];
-rows.push([i+1,d.proj,d.mun,d.etq,d.zona,dec(d.x),dec(d.y),s[0],s[1],d.nome,s[3],s[4],1,dec(d.h),dec(d.c1),dec(d.c2),dec(d.c3),dec(d.c4),m?dec(m.toFixed(2)):'',m?dec((m/Math.PI).toFixed(2)):''])});
+rows.push([i+1,d.proj,d.mun,d.etq,d.zona,dec(d.x),dec(d.y),s[0],s[1],d.nome,s[3],s[4],1,dec(d.h),dec(d.c1),dec(d.c2),dec(d.c3),dec(d.c4),m?dec(m.toFixed(2)):'',m?dec((m/Math.PI).toFixed(2)):'',d.desc,d.obs])});
 const csv='\ufeff'+rows.map(r=>r.map(v=>{let t=String(v??'');if(/^[=+\-@]/.test(t))t="'"+t;return'"'+t.replace(/"/g,'""')+'"'}).join(';')).join('\r\n');
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='censo_'+new Date().toISOString().slice(0,10)+'.csv';a.click()};
 mostra();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
